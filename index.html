@@ -125,6 +125,24 @@
     .wrap{grid-template-columns:1fr; padding:6px; gap:16px}
     aside{position:relative;top:auto}
   }
+
+  /* hidden PDF clone container */
+  .pdf-clone {
+    width: 820px; /* match desktop card scale for good quality */
+    padding: 24px;
+    box-sizing: border-box;
+    color: #e6eef8;
+    background: linear-gradient(180deg,var(--card), rgba(255,255,255,0.01));
+    border-radius: 16px;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  }
+  .pdf-header { display:flex; gap:12px; align-items:center; margin-bottom:12px; }
+  .pdf-logo { width:64px; height:64px; border-radius:12px; background:linear-gradient(135deg,var(--accent),#60a5fa); display:flex; align-items:center; justify-content:center; font-weight:700; color:#042019; transform:rotate(-8deg); }
+  .pdf-title { text-align:left; }
+  .pdf-title h2 { margin:0; font-size:18px; color:#e6eef8; }
+  .pdf-title p { margin:2px 0 0; color:var(--muted); font-size:12px; }
+  .pdf-list { margin-top:10px; text-align:left; font-size:12px; color:#e6eef8; }
+  .pdf-list li { margin-bottom:6px; }
 </style>
 </head>
 <body>
@@ -216,15 +234,16 @@
   </footer>
 </div>
 
+<!-- libs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
 <script>
 /*
-  Standalone HTMl script:
-  - Uses the provided published-sheet pubhtml URL and attempts to fetch CSV (/pub?output=csv)
-  - Falls back to fetching the pubhtml and parsing its table
-  - Expects Column A = timestamp, Column B = teacher name
-  - Auto-detects date range: 1-[this month]-[this year] -> today
-  - Produces unique list of teachers (case-insensitive trim)
-  - Each teacher row has Download CSV button for that teacher's records in range
+  Minimal edits only:
+  - keeps your UI exactly as-is
+  - replaces CSV download with PDF capture of a styled clone (same visual style)
+  - uses html2canvas + jsPDF to produce a high-quality PDF
 */
 
 const defaultUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgjGiwz_YAGf5XkE77TTP5BydKRO_Dp1I95wRFkUGS4M36kX1hpQWotXy5NHi7yg5HkWDpUDufZK2p/pubhtml';
@@ -339,11 +358,8 @@ async function fetchPubHtmlTable(pubUrl){
     const resp = await fetch(pubUrl);
     if(!resp.ok) throw new Error('pubhtml fetch failed: ' + resp.status);
     const txt = await resp.text();
-    // naive extraction of table rows from the published html (it contains <table class="waffle"> often)
-    // We'll create a DOMParser to parse HTML and extract cells
     const parser = new DOMParser();
     const doc = parser.parseFromString(txt, 'text/html');
-    // find first table in doc
     const table = doc.querySelector('table');
     if(!table) throw new Error('No table found in pubhtml');
     const rows = [];
@@ -387,18 +403,16 @@ function groupByTeacher(rows, startDate, endDate){
   return {map, total: entries.length};
 }
 
+// Keep original CSV functions (unused) to avoid changing UI code structure
 function makeDownloadCsvContent(name, items){
-  // CSV header + rows of timestamp
   const rows = [['Name','Timestamp']];
   for(const it of items){
-    // Escape fields with quotes if needed
     const nm = (name || '').replace(/"/g,'""');
     const ts = (it.timestamp || '').replace(/"/g,'""');
     rows.push([`"${nm}"`,`"${ts}"`]);
   }
   return rows.map(r=>r.join(',')).join('\r\n');
 }
-
 function triggerDownload(filename, text){
   const blob = new Blob([text], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
@@ -407,6 +421,119 @@ function triggerDownload(filename, text){
   document.body.appendChild(a); a.click();
   a.remove();
   setTimeout(()=> URL.revokeObjectURL(url), 1000);
+}
+
+/* NEW: PDF generation via html2canvas + jsPDF
+   We'll create a hidden, styled clone (.pdf-clone) that reuses CSS variables for consistent look.
+   Then render that clone with html2canvas at scale for high quality, convert to image and embed into PDF.
+*/
+async function generatePdfFromClone(titleName, timestamps, startDate, endDate){
+  // create clone container
+  const clone = document.createElement('div');
+  clone.className = 'pdf-clone card'; // reuse .card styles + pdf-clone to set width
+  // build inner HTML similar to UI header + list
+  const monthNames = [
+    "January","February","March","April","May","June",
+    "July","August","September","October","November","December"
+  ];
+  const rangeTextLocal = `${startDate.getDate()} ${monthNames[startDate.getMonth()]} ${startDate.getFullYear()} — ${endDate.getDate()} ${monthNames[endDate.getMonth()]} ${endDate.getFullYear()}`;
+  clone.innerHTML = `
+    <div class="pdf-header">
+      <div class="pdf-logo">AK</div>
+      <div class="pdf-title">
+        <h2>Analisis Kehadiran Guru — Bulanan</h2>
+        <p class="muted">${rangeTextLocal}</p>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+      <div>
+        <strong style="font-size:14px">${titleName}</strong>
+        <div class="muted" style="font-size:12px;margin-top:4px">${timestamps.length} check-in(s)</div>
+      </div>
+    </div>
+    <ol class="pdf-list" style="margin-top:12px;padding-left:18px;">
+      ${timestamps.map(it => `<li>${escapeHtml(it.timestamp || it)}</li>`).join('')}
+    </ol>
+  `;
+  // hide off-screen
+  clone.style.position = 'fixed';
+  clone.style.left = '-9999px';
+  clone.style.top = '0';
+  clone.style.zIndex = '99999';
+  document.body.appendChild(clone);
+
+  // render via html2canvas
+  try{
+    const scale = Math.min(3, window.devicePixelRatio || 2); // limit scale for performance
+    const canvas = await html2canvas(clone, {
+      scale: scale,
+      useCORS: true,
+      backgroundColor: null,
+      windowWidth: clone.scrollWidth,
+      windowHeight: clone.scrollHeight
+    });
+
+    // create PDF
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+    // convert canvas to image data
+    const imgData = canvas.toDataURL('image/png');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = pdf.internal.pageSize.getHeight();
+    // image dims in mm
+    const imgProps = canvas.width && canvas.height ? { width: canvas.width, height: canvas.height } : null;
+    // compute aspect fit size
+    const pxPerMm = (canvas.width / (imgProps ? (imgProps.width) : canvas.width)) || (canvas.width / (canvas.width));
+    // simpler: compute ratio by canvas pixel ratio to pdf width
+    const imgWidthMm = pdfWidth - 20; // 10mm margin each side
+    const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
+    // if image height exceeds page, split across pages
+    if(imgHeightMm <= pdfHeight - 20){
+      pdf.addImage(imgData, 'PNG', 10, 10, imgWidthMm, imgHeightMm);
+    } else {
+      // slice long canvas into pages
+      const pageHeightPx = Math.floor((canvas.width * (pdfHeight - 20)) / imgWidthMm);
+      let remainingHeight = canvas.height;
+      let yOffset = 0;
+      while(remainingHeight > 0){
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = Math.min(pageHeightPx, remainingHeight);
+        const ctx = pageCanvas.getContext('2d');
+        ctx.drawImage(canvas, 0, yOffset, canvas.width, pageCanvas.height, 0, 0, canvas.width, pageCanvas.height);
+        const pageData = pageCanvas.toDataURL('image/png');
+        if(yOffset === 0){
+          pdf.addImage(pageData, 'PNG', 10, 10, imgWidthMm, (pageCanvas.height * imgWidthMm) / canvas.width);
+        } else {
+          pdf.addPage();
+          pdf.addImage(pageData, 'PNG', 10, 10, imgWidthMm, (pageCanvas.height * imgWidthMm) / canvas.width);
+        }
+        remainingHeight -= pageCanvas.height;
+        yOffset += pageCanvas.height;
+      }
+    }
+
+    // filename
+    const safeName = (titleName || 'guru').replace(/[^\w\s-]/g,'').trim().replace(/\s+/g,'_') || 'guru';
+    pdf.save(`${safeName}_Kehadiran_${startDate.getFullYear()}-${startDate.getMonth()+1}.pdf`);
+  } catch(err){
+    alert('PDF generation failed: ' + (err && err.message ? err.message : err));
+    console.error(err);
+  } finally {
+    // clean up
+    clone.remove();
+  }
+}
+
+function escapeHtml(str){
+  if(!str) return '';
+  return String(str).replace(/[&<>"']/g, function (s) {
+    return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[s];
+  });
 }
 
 async function loadAndRender(){
@@ -449,8 +576,7 @@ async function loadAndRender(){
     }
   }
 
-  // Assume first row might be header
-  // We will process all rows but filter out header-like rows (where colA includes "timestamp" or "date")
+  // Filter out header-like rows
   const filteredRows = rows.filter(r=>{
     const a = (r[0]||'').toString().toLowerCase();
     const b = (r[1]||'').toString().toLowerCase();
@@ -476,11 +602,11 @@ async function loadAndRender(){
       <div class="t-meta"><strong>${val.name || '(blank)'}</strong><small class="muted">${val.items.length} check-in(s)</small></div>`;
     const right = document.createElement('div'); right.className = 'download-btn';
     const btn = document.createElement('button'); btn.className = 'btn small';
-    btn.textContent = 'Download CSV';
+    // changed: Download PDF instead of CSV, keep label/size exactly matching UI
+    btn.textContent = 'Download PDF';
     btn.addEventListener('click', ()=> {
-      const csv = makeDownloadCsvContent(val.name, val.items);
-      const safeName = val.name.replace(/[^\w\s-]/g,'').replace(/\s+/g,'_') || 'teacher';
-      triggerDownload(`${safeName}_attendance_${start.getFullYear()}-${start.getMonth()+1}.csv`, csv);
+      // generate PDF styled like UI using a hidden clone
+      generatePdfFromClone(val.name, val.items, start, end);
     });
     const inspect = document.createElement('button'); inspect.className='btn small'; inspect.style.background='transparent'; inspect.style.color='var(--muted)';
     inspect.textContent='Preview';
@@ -508,10 +634,9 @@ async function loadAndRender(){
   };
 }
 
-// initial load
+// initial load & existing UI handlers
 document.getElementById('reloadBtn').addEventListener('click', ()=> loadAndRender());
 document.getElementById('manualCsvBtn').addEventListener('click', async ()=>{
-  // try to fetch csv explicitly even if earlier failed
   rawLog.textContent = 'Trying CSV endpoint manually...';
   const pubUrl = sheetInput.value.trim();
   let csvUrl = pubUrl.replace(/\/pubhtml.*/,'/pub?output=csv');
@@ -534,16 +659,13 @@ document.getElementById('copyCsvUrl').addEventListener('click', ()=>{
 });
 
 document.getElementById('downloadAll').addEventListener('click', ()=>{
-  // produce one combined CSV for all teachers using currently loaded entries
-  // simple approach: collect visible teachers and generate CSV with header Name,Timestamp
+  // unchanged: original CSV "Download All" behavior retained
   const rows = [['Name','Timestamp']];
   [...teacherList.children].forEach(node=>{
     if(node.style.display === 'none') return;
     const nm = node.querySelector('.t-meta strong').textContent;
     const count = node.querySelector('.t-meta small').textContent;
-    // We cannot directly access timestamps here; rebuild by simulating click? Instead regenerate by re-fetching
   });
-  // For simplicity, re-run full load and build aggregated CSV (non-blocking)
   (async ()=>{
     const pubUrl = sheetInput.value.trim();
     const csvAttempt = await fetchCSVfromPubUrl(pubUrl);

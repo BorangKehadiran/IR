@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Analisis Kehadiran - Bulanan</title>
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#6ee7b7;
+    --muted:#94a3b8;
+    --glass: rgba(255,255,255,0.03);
+    --glass-2: rgba(255,255,255,0.02);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(110,231,183,0.06), transparent 8%),
+      radial-gradient(900px 400px at 90% 90%, rgba(96,165,250,0.03), transparent 6%),
+      var(--bg);
+    color:#e6eef8;
+    -webkit-font-smoothing:antialiased;
+    padding:36px;
+    box-sizing:border-box;
+  }
+
+  .wrap{
+    max-width:1100px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns: 1fr 380px;
+    gap:28px;
+    align-items:start;
+  }
+
+  header{
+    grid-column:1 / -1;
+    display:flex;
+    gap:18px;
+    align-items:center;
+    margin-bottom:6px;
+  }
+  .logo{
+    width:64px;height:64px;border-radius:12px;
+    background:linear-gradient(135deg,var(--accent),#60a5fa);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 8px 30px rgba(2,6,23,0.6), inset 0 -6px 20px rgba(255,255,255,0.04);
+    transform:rotate(-8deg);
+  }
+  .logo span{font-weight:700;color:#042019}
+  h1{margin:0;font-size:20px;letter-spacing:-0.2px}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  /* main card */
+  .card{
+    background:linear-gradient(180deg,var(--card), rgba(255,255,255,0.01));
+    border-radius:16px;padding:20px;
+    box-shadow:0 6px 30px rgba(2,6,23,0.6);
+    overflow:hidden;
+    border:1px solid rgba(255,255,255,0.03);
+    backdrop-filter: blur(8px);
+  }
+
+  .controls{display:flex;gap:12px;align-items:center;margin-bottom:14px;}
+  .controls input[type="text"]{
+    flex:1;padding:10px 12px;border-radius:10px;border:none;background:var(--glass);
+    color:inherit;outline:none;transition:transform .18s ease, box-shadow .18s ease;
+  }
+  .controls input[type="text"]:focus{transform:translateY(-3px); box-shadow:0 8px 30px rgba(2,6,23,0.6);}
+
+  .btn{
+    padding:10px 12px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--accent),#60a5fa);
+    color:#042019;font-weight:600;cursor:pointer;
+    box-shadow: 0 6px 20px rgba(52,211,153,0.08), inset 0 -4px rgba(255,255,255,0.15);
+    transition:transform .12s ease, opacity .12s;
+  }
+  .btn.small{padding:8px 10px;font-size:13px}
+  .btn:active{transform:translateY(1px)}
+  .muted{color:var(--muted);font-size:13px}
+
+  .summary{
+    display:flex;gap:18px;align-items:center;margin-bottom:12px;
+  }
+  .stat{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    padding:12px;border-radius:12px;min-width:120px;text-align:center;
+    transform:translateY(10px);opacity:0;
+    animation:popUp .6s forwards;
+  }
+  .stat strong{display:block;font-size:18px}
+  @keyframes popUp{
+    to{transform:none;opacity:1}
+  }
+
+  /* teacher list */
+  .list{display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding-right:8px;}
+  .teacher{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px;border-radius:12px;background:var(--glass-2);border:1px solid rgba(255,255,255,0.02);
+    transition:transform .15s cubic-bezier(.2,.9,.3,1), box-shadow .15s;
+    cursor:default;
+  }
+  .teacher:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(2,6,23,0.55)}
+  .t-left{display:flex;gap:12px;align-items:center}
+  .avatar{
+    width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,#60a5fa, #7c3aed);
+    display:flex;align-items:center;justify-content:center;font-weight:700;color:white;
+    box-shadow: inset 0 -6px rgba(255,255,255,0.05);
+  }
+  .t-meta small{display:block;color:var(--muted);font-size:12px}
+  .download-btn{min-width:140px;display:flex;gap:8px;align-items:center;justify-content:flex-end}
+  .download-btn button{flex-shrink:0}
+
+  /* right column */
+  aside{position:sticky;top:36px;height:fit-content}
+  .right .card{padding:18px}
+  .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{background:rgba(255,255,255,0.03);padding:8px 10px;border-radius:999px;font-size:13px}
+
+  footer{grid-column:1 / -1;margin-top:18px;color:var(--muted);font-size:12px;text-align:center}
+
+  /* small screens */
+  @media(max-width:980px){
+    .wrap{grid-template-columns:1fr; padding:6px; gap:16px}
+    aside{position:relative;top:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span>AK</span></div>
+    <div>
+      <h1>Analisis Kehadiran Guru — Bulanan</h1>
+      <p class="lead">Autodetect: first day of this month → today. Source: published Google Sheet (Column A = timestamp, Column B = teacher name).</p>
+    </div>
+  </header>
+
+  <main class="card" id="mainCard" aria-live="polite">
+    <div class="controls" style="margin-bottom:16px">
+      <input id="sheetUrl" type="text" placeholder="Paste published sheet URL (your pubhtml URL) — already filled for you" />
+      <button class="btn small" id="reloadBtn">Refresh</button>
+      <button class="btn small" id="manualCsvBtn" title="If CSV endpoint blocked, try fallback">Use CSV endpoint</button>
+    </div>
+
+    <div class="summary">
+      <div class="stat" style="animation-delay:0s">
+        <div class="muted">Range</div>
+        <strong id="rangeText">—</strong>
+        <small class="muted">auto-detected</small>
+      </div>
+      <div class="stat" style="animation-delay:0.06s">
+        <div class="muted">Teachers this month</div>
+        <strong id="teacherCount">—</strong>
+        <small class="muted">unique names</small>
+      </div>
+      <div class="stat" style="animation-delay:0.12s">
+        <div class="muted">Total check-ins</div>
+        <strong id="totalRows">—</strong>
+        <small class="muted">rows in range</small>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="muted">Results (Column B = teacher name). Click a teacher → download CSV of their monthly timestamps.</div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="search" placeholder="Search teacher..." style="padding:8px 10px;border-radius:9px;border:none;background:var(--glass);outline:none"/>
+        <button class="btn small" id="downloadAll">Download All (ZIP not included)</button>
+      </div>
+    </div>
+
+    <div class="list card" id="teacherList" style="background:transparent;padding:6px;border:none"></div>
+    <div id="rawLog" style="margin-top:12px;color:var(--muted);font-size:13px"></div>
+  </main>
+
+  <aside class="right">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <strong>Source</strong>
+          <div class="muted" id="sourceShort">using provided URL</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">Local time</div>
+          <strong id="nowTime">—</strong>
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
+        <div class="muted">Tips</div>
+        <ul style="margin:8px 0 0 18px;color:var(--muted)">
+          <li>Use the published sheet URL (pubhtml). Example you gave is already auto-filled.</li>
+          <li>If the browser blocks cross-origin CSV, try the "Use CSV endpoint" button — it attempts to fetch the sheet as CSV.</li>
+        </ul>
+        <div class="legend" aria-hidden="true">
+          <span class="chip">Auto-range: 1 → today</span>
+          <span class="chip">Duplicate names collapsed</span>
+          <span class="chip">One-click CSV per teacher</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="muted">Quick actions</div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn small" id="openSheet">Open sheet</button>
+        <button class="btn small" id="copyCsvUrl">Copy CSV URL</button>
+      </div>
+    </div>
+
+  </aside>
+
+  <footer>
+    Built for you — open the file locally. If the sheet is private or not published, fetching will fail.
+  </footer>
+</div>
+
+<script>
+/*
+  Standalone HTMl script:
+  - Uses the provided published-sheet pubhtml URL and attempts to fetch CSV (/pub?output=csv)
+  - Falls back to fetching the pubhtml and parsing its table
+  - Expects Column A = timestamp, Column B = teacher name
+  - Auto-detects date range: 1-[this month]-[this year] -> today
+  - Produces unique list of teachers (case-insensitive trim)
+  - Each teacher row has Download CSV button for that teacher's records in range
+*/
+
+const defaultUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRgjGiwz_YAGf5XkE77TTP5BydKRO_Dp1I95wRFkUGS4M36kX1hpQWotXy5NHi7yg5HkWDpUDufZK2p/pubhtml';
+const sheetInput = document.getElementById('sheetUrl');
+sheetInput.value = defaultUrl;
+const teacherList = document.getElementById('teacherList');
+const rangeText = document.getElementById('rangeText');
+const teacherCount = document.getElementById('teacherCount');
+const totalRowsEl = document.getElementById('totalRows');
+const sourceShort = document.getElementById('sourceShort');
+const rawLog = document.getElementById('rawLog');
+const nowTime = document.getElementById('nowTime');
+
+function nowString(){
+  const d = new Date();
+  return d.toLocaleString();
+}
+nowTime.textContent = nowString();
+setInterval(()=> nowTime.textContent = nowString(), 1000);
+
+function firstDayOfThisMonth(){
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1, 0,0,0,0);
+}
+function endOfToday(){
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23,59,59,999);
+}
+
+function formatRange(start, end){
+  const opt = {year:'numeric', month:'short', day:'numeric'};
+  return `${start.toLocaleDateString(undefined,opt)} — ${end.toLocaleDateString(undefined,opt)}`;
+}
+
+// parse timestamps robustly for formats like "10/19/2025 12:32:58" (MM/DD/YYYY)
+function parseTimestamp(ts){
+  if(!ts) return null;
+  ts = ts.trim();
+  // handle ISO-like
+  const iso = Date.parse(ts);
+  if(!isNaN(iso)) return new Date(iso);
+  // try custom: MM/DD/YYYY HH:MM:SS
+  const m = ts.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m){
+    let mm = parseInt(m[1],10)-1;
+    let dd = parseInt(m[2],10);
+    let yyyy = parseInt(m[3],10);
+    if(yyyy < 100) yyyy += 2000;
+    const hh = parseInt(m[4]||'0',10);
+    const min = parseInt(m[5]||'0',10);
+    const ss = parseInt(m[6]||'0',10);
+    return new Date(yyyy, mm, dd, hh, min, ss);
+  }
+  // try DD/MM/YYYY (common outside US) — only if mm>12 fallback
+  const alt = ts.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+  if(alt){
+    let a = parseInt(alt[1],10), b = parseInt(alt[2],10), c=parseInt(alt[3],10);
+    // if first >12 assume DD/MM
+    if(a>12){
+      const dd = a, mm = b-1, yyyy = c<100?c+2000:c;
+      return new Date(yyyy, mm, dd);
+    }
+  }
+  return null; // unknown
+}
+
+async function fetchCSVfromPubUrl(pubUrl){
+  // Try the standard CSV endpoint for published sheets
+  try{
+    let csvUrl = pubUrl.replace(/\/pubhtml.*/,'/pub?output=csv');
+    // If pub? is already present, use as-is
+    if(!/\/pub\?/.test(csvUrl)){
+      // sometimes the input is the '/pub' version already, keep it
+      csvUrl = pubUrl + (pubUrl.includes('?')?'&':'?') + 'output=csv';
+    }
+    const resp = await fetch(csvUrl);
+    if(!resp.ok) throw new Error('CSV fetch failed: ' + resp.status);
+    const txt = await resp.text();
+    // quick check: if it looks like HTML it's not csv
+    if(txt.trim().startsWith('<')) throw new Error('CSV endpoint returned HTML, falling back');
+    return {type:'csv', csv:txt, url:csvUrl};
+  }catch(e){
+    return {error: e.message};
+  }
+}
+
+function csvToRows(csvText){
+  // simple CSV parser for well-formed CSV (no embedded newlines in cells)
+  const lines = csvText.split(/\r?\n/).filter(l=>l.trim()!=='');
+  const rows = lines.map(line=>{
+    // split on commas but handle quotes
+    const out = [];
+    let cur = '', inQ=false;
+    for(let i=0;i<line.length;i++){
+      const ch=line[i];
+      if(ch === '"' ){
+        if(inQ && line[i+1]==='"'){ cur += '"'; i++; continue; } // escaped quote
+        inQ = !inQ; continue;
+      }
+      if(ch === ',' && !inQ){ out.push(cur); cur=''; continue; }
+      cur += ch;
+    }
+    out.push(cur);
+    return out;
+  });
+  return rows;
+}
+
+async function fetchPubHtmlTable(pubUrl){
+  // fallback: fetch pubhtml and scrape table rows from the page
+  try{
+    const resp = await fetch(pubUrl);
+    if(!resp.ok) throw new Error('pubhtml fetch failed: ' + resp.status);
+    const txt = await resp.text();
+    // naive extraction of table rows from the published html (it contains <table class="waffle"> often)
+    // We'll create a DOMParser to parse HTML and extract cells
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(txt, 'text/html');
+    // find first table in doc
+    const table = doc.querySelector('table');
+    if(!table) throw new Error('No table found in pubhtml');
+    const rows = [];
+    table.querySelectorAll('tr').forEach(tr=>{
+      const cells = [];
+      tr.querySelectorAll('td,th').forEach(td=>cells.push(td.textContent.trim()));
+      if(cells.length) rows.push(cells);
+    });
+    return {type:'html', rows, url:pubUrl};
+  }catch(e){
+    return {error:e.message};
+  }
+}
+
+function normalizeName(name){
+  return (name||'').trim();
+}
+
+function groupByTeacher(rows, startDate, endDate){
+  // rows: array of [colA, colB, ...]
+  const entries = [];
+  for(const r of rows){
+    const tsRaw = r[0] || '';
+    const nameRaw = r[1] || '';
+    const dt = parseTimestamp(tsRaw);
+    if(!dt) continue;
+    if(dt >= startDate && dt <= endDate){
+      entries.push({name: normalizeName(nameRaw), timestamp: tsRaw, dateObj: dt});
+    }
+  }
+  // dedupe names case-insensitively but keep original case as first seen
+  const map = new Map();
+  for(const e of entries){
+    const key = (e.name || '').toLowerCase();
+    if(!map.has(key)){
+      map.set(key, {name: e.name, items: [e]});
+    } else {
+      map.get(key).items.push(e);
+    }
+  }
+  return {map, total: entries.length};
+}
+
+function makeDownloadCsvContent(name, items){
+  // CSV header + rows of timestamp
+  const rows = [['Name','Timestamp']];
+  for(const it of items){
+    // Escape fields with quotes if needed
+    const nm = (name || '').replace(/"/g,'""');
+    const ts = (it.timestamp || '').replace(/"/g,'""');
+    rows.push([`"${nm}"`,`"${ts}"`]);
+  }
+  return rows.map(r=>r.join(',')).join('\r\n');
+}
+
+function triggerDownload(filename, text){
+  const blob = new Blob([text], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  a.remove();
+  setTimeout(()=> URL.revokeObjectURL(url), 1000);
+}
+
+async function loadAndRender(){
+  teacherList.innerHTML = '';
+  rawLog.textContent = 'Fetching...';
+  const pubUrl = sheetInput.value.trim();
+  if(!pubUrl){
+    rawLog.textContent = 'Please paste the published sheet URL.';
+    return;
+  }
+  sourceShort.textContent = pubUrl.replace(/^https?:\/\//,'').replace(/\/.*/,'');
+  // auto range
+  const start = firstDayOfThisMonth();
+  const end = endOfToday();
+  rangeText.textContent = formatRange(start,end);
+
+  // Try CSV endpoint first
+  const csvAttempt = await fetchCSVfromPubUrl(pubUrl);
+  let rows = [];
+  if(csvAttempt && csvAttempt.csv){
+    try{
+      rows = csvToRows(csvAttempt.csv);
+      rawLog.textContent = 'Loaded CSV endpoint: ' + csvAttempt.url;
+    }catch(err){
+      rawLog.textContent = 'CSV parse failed, trying HTML fallback.';
+    }
+  } else {
+    rawLog.textContent = 'CSV endpoint not available: ' + (csvAttempt.error || 'unknown') + ' — trying HTML fallback.';
+  }
+  if(rows.length === 0){
+    const htmlAttempt = await fetchPubHtmlTable(pubUrl);
+    if(htmlAttempt.rows && htmlAttempt.rows.length){
+      rows = htmlAttempt.rows;
+      rawLog.textContent = 'Parsed table from published HTML: ' + htmlAttempt.url;
+    } else {
+      rawLog.textContent = 'Failed to load sheet: ' + (htmlAttempt.error || 'unknown error') + '. Make sure sheet is published and URL is correct, or try "Use CSV endpoint".';
+      teacherCount.textContent = '—';
+      totalRowsEl.textContent = '—';
+      return;
+    }
+  }
+
+  // Assume first row might be header
+  // We will process all rows but filter out header-like rows (where colA includes "timestamp" or "date")
+  const filteredRows = rows.filter(r=>{
+    const a = (r[0]||'').toString().toLowerCase();
+    const b = (r[1]||'').toString().toLowerCase();
+    if(a.includes('timestamp') || a.includes('date') || b.includes('teacher') || b.includes('name')) return false;
+    return true;
+  });
+
+  const grouped = groupByTeacher(filteredRows, start, end);
+  const map = grouped.map;
+  totalRowsEl.textContent = grouped.total;
+  teacherCount.textContent = map.size;
+
+  // Render teachers
+  const frag = document.createDocumentFragment();
+  let index = 0;
+  for(const [key, val] of map){
+    const t = document.createElement('div');
+    t.className = 'teacher';
+    t.style.animation = `popUp .4s ease ${index*0.04}s both`;
+    const avatarLet = val.name ? val.name.trim()[0].toUpperCase() : '?';
+    const left = document.createElement('div'); left.className = 't-left';
+    left.innerHTML = `<div class="avatar">${avatarLet}</div>
+      <div class="t-meta"><strong>${val.name || '(blank)'}</strong><small class="muted">${val.items.length} check-in(s)</small></div>`;
+    const right = document.createElement('div'); right.className = 'download-btn';
+    const btn = document.createElement('button'); btn.className = 'btn small';
+    btn.textContent = 'Download CSV';
+    btn.addEventListener('click', ()=> {
+      const csv = makeDownloadCsvContent(val.name, val.items);
+      const safeName = val.name.replace(/[^\w\s-]/g,'').replace(/\s+/g,'_') || 'teacher';
+      triggerDownload(`${safeName}_attendance_${start.getFullYear()}-${start.getMonth()+1}.csv`, csv);
+    });
+    const inspect = document.createElement('button'); inspect.className='btn small'; inspect.style.background='transparent'; inspect.style.color='var(--muted)';
+    inspect.textContent='Preview';
+    inspect.addEventListener('click', ()=>{
+      const list = val.items.map(it=>`${it.timestamp}`).join('\n');
+      alert(`${val.name}\n\n${list || '(no records)'}`);
+    });
+    right.appendChild(inspect);
+    right.appendChild(btn);
+
+    t.appendChild(left);
+    t.appendChild(right);
+    frag.appendChild(t);
+    index++;
+  }
+  teacherList.appendChild(frag);
+  rawLog.textContent += ' — rendered list.';
+  // attach search
+  document.getElementById('search').oninput = function(e){
+    const q = e.target.value.trim().toLowerCase();
+    [...teacherList.children].forEach(node=>{
+      const name = node.querySelector('.t-meta strong').textContent.toLowerCase();
+      node.style.display = name.includes(q) ? '' : 'none';
+    });
+  };
+}
+
+// initial load
+document.getElementById('reloadBtn').addEventListener('click', ()=> loadAndRender());
+document.getElementById('manualCsvBtn').addEventListener('click', async ()=>{
+  // try to fetch csv explicitly even if earlier failed
+  rawLog.textContent = 'Trying CSV endpoint manually...';
+  const pubUrl = sheetInput.value.trim();
+  let csvUrl = pubUrl.replace(/\/pubhtml.*/,'/pub?output=csv');
+  if(!/\/pub\?/.test(csvUrl)) csvUrl = pubUrl + (pubUrl.includes('?')?'&':'?') + 'output=csv';
+  try{
+    await navigator.clipboard.writeText(csvUrl);
+    rawLog.textContent = 'CSV endpoint copied to clipboard. Try pasting in a new tab or use Refresh. (If remote server blocks CORS, browser may not allow fetch.)';
+  }catch(e){
+    rawLog.textContent = 'CSV URL: ' + csvUrl;
+  }
+});
+
+document.getElementById('openSheet').addEventListener('click', ()=>{
+  const u = sheetInput.value.trim();
+  if(u) window.open(u, '_blank');
+});
+document.getElementById('copyCsvUrl').addEventListener('click', ()=>{
+  const u = sheetInput.value.trim().replace(/\/pubhtml.*/,'/pub?output=csv');
+  navigator.clipboard.writeText(u).then(()=> alert('CSV URL copied to clipboard'), ()=> alert('Copy failed; see the URL box'));
+});
+
+document.getElementById('downloadAll').addEventListener('click', ()=>{
+  // produce one combined CSV for all teachers using currently loaded entries
+  // simple approach: collect visible teachers and generate CSV with header Name,Timestamp
+  const rows = [['Name','Timestamp']];
+  [...teacherList.children].forEach(node=>{
+    if(node.style.display === 'none') return;
+    const nm = node.querySelector('.t-meta strong').textContent;
+    const count = node.querySelector('.t-meta small').textContent;
+    // We cannot directly access timestamps here; rebuild by simulating click? Instead regenerate by re-fetching
+  });
+  // For simplicity, re-run full load and build aggregated CSV (non-blocking)
+  (async ()=>{
+    const pubUrl = sheetInput.value.trim();
+    const csvAttempt = await fetchCSVfromPubUrl(pubUrl);
+    let rowsRaw = [];
+    if(csvAttempt && csvAttempt.csv){
+      rowsRaw = csvToRows(csvAttempt.csv);
+    } else {
+      const htmlAttempt = await fetchPubHtmlTable(pubUrl);
+      rowsRaw = htmlAttempt.rows || [];
+    }
+    const start = firstDayOfThisMonth(), end=endOfToday();
+    const filtered = rowsRaw.filter(r=>{
+      const a = (r[0]||'').toString().toLowerCase();
+      const b = (r[1]||'').toString().toLowerCase();
+      if(a.includes('timestamp') || a.includes('date') || b.includes('teacher') || b.includes('name')) return false;
+      const dt = parseTimestamp(r[0]||'');
+      if(!dt) return false;
+      return dt >= start && dt <= end;
+    });
+    for(const r of filtered){
+      const name = (r[1]||'').replace(/"/g,'""');
+      const ts = (r[0]||'').replace(/"/g,'""');
+      rows.push([`"${name}"`,`"${ts}"`]);
+    }
+    const csv = rows.map(a=>a.join(',')).join('\r\n');
+    triggerDownload(`attendance_all_${start.getFullYear()}-${start.getMonth()+1}.csv`, csv);
+  })();
+});
+
+// auto-load on first open
+window.addEventListener('load', ()=> loadAndRender());
+</script>
+</body>
+</html>
